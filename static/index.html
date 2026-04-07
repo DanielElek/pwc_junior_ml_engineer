@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Corrective RAG Assistant — Ask questions about CSRD/ESG documents with source citations">
+  <title>CRAG Assistant</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- PDF.js from CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <div class="app-layout">
+
+    <!-- ═══ Chat Panel ═══ -->
+    <div class="chat-panel" id="chatPanel">
+
+      <div class="chat-header">
+        <div class="chat-header-icon">⚡</div>
+        <div class="chat-header-text">
+          <h1>CRAG Assistant</h1>
+          <p>Corrective RAG · CSRD Documents</p>
+        </div>
+        <div class="model-toggle-wrap" title="Switch inference backend">
+          <span class="model-toggle-label" id="modelToggleLabel">LOCAL</span>
+          <button
+            class="model-toggle"
+            id="modelToggle"
+            role="switch"
+            aria-checked="false"
+            aria-label="Switch between Local and API model"
+          ></button>
+          <span class="model-toggle-label" id="modelToggleLabelApi">API</span>
+        </div>
+      </div>
+
+      <div class="messages-container" id="messagesContainer">
+        <!-- Welcome screen — hidden after first message -->
+        <div class="welcome-screen" id="welcomeScreen">
+          <div class="welcome-icon">📄</div>
+          <h2>Ask about CSRD</h2>
+          <p>I'll find the relevant sections in the document and show you exactly where the answer comes from.</p>
+          <div class="welcome-suggestions">
+            <button class="suggestion-chip" data-q="What is the scope of CSRD?">Scope of CSRD</button>
+            <button class="suggestion-chip" data-q="What are the key disclosure requirements?">Disclosure requirements</button>
+            <button class="suggestion-chip" data-q="Who needs to comply with CSRD?">Who must comply?</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="input-area">
+        <div class="input-wrapper">
+          <input
+            type="text"
+            class="chat-input"
+            id="chatInput"
+            placeholder="Ask a question about the document..."
+            autocomplete="off"
+          >
+          <button class="send-btn" id="sendBtn" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ═══ Resize Handle ═══ -->
+    <div class="resize-handle" id="resizeHandle"></div>
+
+    <!-- ═══ PDF Panel ═══ -->
+    <div class="pdf-panel" id="pdfPanel">
+
+      <div class="pdf-header">
+        <div class="pdf-header-left">
+          <div class="pdf-file-icon">📕</div>
+          <span id="pdfFileName">CSRD.pdf</span>
+        </div>
+        <div class="pdf-page-indicator" id="pageIndicator">Loading…</div>
+      </div>
+
+      <div class="pdf-viewer" id="pdfViewer">
+        <div class="pdf-loading" id="pdfLoading">
+          <div class="pdf-spinner"></div>
+          <span>Loading document…</span>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
