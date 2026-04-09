@@ -35,7 +35,7 @@ const PDF_SCALE  = 1.5;
    ══════════════════════════════════════════════════════════ */
 
 function applyModelMode(mode) {
-  const isApi = mode === "API";
+  const isApi = mode === "MOCK";
   modelToggle.setAttribute("aria-checked", isApi ? "true" : "false");
   modelToggleWrap.setAttribute("data-mode", mode);
 }
@@ -53,7 +53,7 @@ async function fetchModelMode() {
 
 modelToggle.addEventListener("click", async () => {
   const currentlyApi = modelToggle.getAttribute("aria-checked") === "true";
-  const nextMode     = currentlyApi ? "LOCAL" : "API";
+  const nextMode     = currentlyApi ? "LOCAL" : "MOCK";
   applyModelMode(nextMode); // optimistic update
   try {
     const res = await fetch("/api/model-mode", {
@@ -65,7 +65,7 @@ modelToggle.addEventListener("click", async () => {
     const { mode } = await res.json();
     applyModelMode(mode); // confirm with server value
   } catch (err) {
-    applyModelMode(currentlyApi ? "API" : "LOCAL"); // revert on error
+    applyModelMode(currentlyApi ? "MOCK" : "LOCAL"); // revert on error
     console.error("Could not switch model mode:", err);
   }
 });
@@ -119,7 +119,7 @@ async function renderPage(pageNum) {
   wrapper.appendChild(textLayerDiv);
 
   const textItems = [];
-  let currentOffset = 0;
+  let superNormalizedPageText = "";
 
   textContent.items.forEach((item) => {
     if (!item.str) return;
@@ -140,24 +140,16 @@ async function renderPage(pageNum) {
       transform-origin: 0% 0%;
     `;
     
-    // Scale text if width is provided
-    if (item.width > 0) {
-      const renderedWidth = item.width * PDF_SCALE;
-      // We don't scaleX here because it can look weird, but it's an option
-    }
-
     textLayerDiv.appendChild(span);
     
-    textItems.push({ 
-        span, 
-        text: item.str, 
-        startOffset: currentOffset, 
-        endOffset: currentOffset + item.str.length 
-    });
-    currentOffset += item.str.length;
-  });
+    // Track offsets in super-normalized text (no spaces, no punctuation)
+    const cleaned = item.str.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const start = superNormalizedPageText.length;
+    superNormalizedPageText += cleaned;
+    const end = superNormalizedPageText.length;
 
-  const fullPageText = textItems.map(it => it.text).join("");
+    textItems.push({ span, text: item.str, start, end });
+  });
 
   pdfViewer.appendChild(wrapper);
   pageWrappers.push({ 
@@ -166,13 +158,17 @@ async function renderPage(pageNum) {
       textLayerDiv, 
       pageNum, 
       textItems, 
-      fullPageText 
+      fullPageText: superNormalizedPageText 
   });
 }
 
 /* ══════════════════════════════════════════════════════════
    2. ADVANCED HIGHLIGHT SYSTEM (Offset Mapping)
    ══════════════════════════════════════════════════════════ */
+
+const STOP_WORDS = new Set([
+  "the", "a", "an", "and", "or", "but", "if", "then", "else", "when", "at", "from", "by", "for", "with", "about", "against", "between", "into", "through", "during", "before", "after", "above", "below", "to", "upon", "of", "in", "on", "as", "is", "are", "was", "were", "be", "been", "being", "have", "has", "had", "do", "does", "did", "can", "could", "shall", "should", "will", "would", "may", "might", "must", "they", "them", "their", "this", "that", "these", "those"
+]);
 
 function clearHighlights() {
   pageWrappers.forEach(({ textItems, wrapper }) => {
@@ -185,91 +181,90 @@ function clearHighlights() {
  * Text normalization to ensure better matching (ignores case, extra whitespace, newlines).
  */
 function normalize(str) {
+    if (!str) return "";
     return str.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 /**
- * Robust highlighting using offset mapping.
- * 1. Find the chunk text in the full page text.
- * 2. Highlight all spans that overlap that range.
+ * Strips all non-alphanumeric characters for robust sequence matching.
+ */
+function superNormalize(str) {
+    if (!str) return "";
+    return str.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/**
+ * Surgical highlighting using sequence detection.
  */
 function highlightTextOnPage(pageNum, searchText) {
   const pw = pageWrappers.find((p) => p.pageNum === pageNum);
   if (!pw) return;
 
-  const normalizedPage = normalize(pw.fullPageText);
-  const normalizedSearch = normalize(searchText);
+  // Use super-normalized strings for the search
+  const sPage = pw.fullPageText; // This is already cleaned in renderPage
+  const sSearch = superNormalize(searchText);
 
-  if (!normalizedSearch) return;
+  if (!sSearch || sSearch.length < 10) return;
 
-  // Attempt 1: Full substring match
-  let matchIndex = normalizedPage.indexOf(normalizedSearch);
+  let matchedAny = false;
 
-  // Attempt 2: If no exact match (due to splitting/cleaning), try first 50 chars prefix
-  if (matchIndex === -1 && normalizedSearch.length > 50) {
-      matchIndex = normalizedPage.indexOf(normalizedSearch.substring(0, 50));
+  // Search for the contiguous cleaned snippet
+  let matchIdx = sPage.indexOf(sSearch);
+
+  if (matchIdx !== -1) {
+      const startChar = matchIdx;
+      const endChar = matchIdx + sSearch.length;
+
+      pw.textItems.forEach(item => {
+          if (item.start < endChar && item.end > startChar) {
+              item.span.classList.add("highlight");
+              matchedAny = true;
+          }
+      });
+  } else {
+      // Fallback: Keyword sequence density matcher
+      highlightFuzzySequence(pw, searchText);
   }
 
-  if (matchIndex !== -1) {
+  if (matchedAny) {
     pw.wrapper.classList.add("active-source");
-    
-    // Calculate match length in original (un-normalized) string.
-    // This is an approximation since normalization changes length.
-    // However, for PDF text extraction, it's usually very close.
-    // We'll use a safer approach: identify tokens.
-    
-    const searchTokens = normalizedSearch.split(" ").filter(t => t.length > 2);
-    
-    pw.textItems.forEach(({ span, text }) => {
-        const spanText = normalize(text);
-        if (!spanText) return;
-        
-        // If the span contains any of the search tokens, highlight it.
-        // But only if it's within a window of the match?
-        // Actually, just checking if the normalized text contains parts of the search is robust.
-        
-        const isMatch = searchTokens.some(token => spanText.includes(token));
-        
-        // Final sanity check: don't highlight headers/footers unless they are specifically in the search.
-        // We do this by checking if the span text is part of the normalized Search text.
-        if (isMatch && (normalizedSearch.includes(spanText) || spanText.includes(normalizedSearch))) {
-            span.classList.add("highlight");
-        }
-    });
-
-  } else {
-    // Fallback: n-gram matching (improved)
-    highlightFuzzy(pw, normalizedSearch);
   }
 }
 
 /**
- * Fallback fuzzy matcher if direct substring matching fails.
+ * Adaptive fuzzy matcher that finds regions with high keyword density.
  */
-function highlightFuzzy(pw, query) {
-  const queryTokens = query.split(" ").filter(t => t.length > 2);
-  if (queryTokens.length < 2) return;
+function highlightFuzzySequence(pw, query) {
+  const queryTokens = normalize(query).split(" ").filter(t => t.length > 3);
+  if (queryTokens.length < 3) return;
 
   let matchedAny = false;
   
-  pw.textItems.forEach(({ span, text }) => {
-    const spanText = normalize(text);
-    if (!spanText) return;
-    
-    // Count hits in this span
-    let hits = 0;
-    queryTokens.forEach(token => {
-        if (spanText.includes(token)) hits++;
-    });
-    
-    // If a significant portion of the span matches the query
-    if (hits / Math.max(1, spanText.split(" ").length) > 0.6 || hits > 3) {
-        if (query.includes(spanText)) {
-            span.classList.add("highlight");
-            matchedAny = true;
-        }
-    }
-  });
+  // Use a sliding window proportional to the query length
+  const windowSize = Math.max(15, queryTokens.length * 2); 
+  
+  for (let i = 0; i < pw.textItems.length - windowSize; i++) {
+      let windowText = "";
+      for (let j = 0; j < windowSize; j++) {
+          windowText += pw.textItems[i+j].text + " ";
+      }
+      windowText = normalize(windowText);
+      
+      let hits = 0;
+      queryTokens.forEach(t => {
+          if (windowText.includes(t)) hits++;
+      });
+      
+      // If density is > 60%
+      if (hits / queryTokens.length > 0.6) {
+          for (let j = 0; j < windowSize; j++) {
+              pw.textItems[i+j].span.classList.add("highlight");
+              matchedAny = true;
+          }
+          // Jump ahead to avoid overlapping highlights of the same paragraph
+          i += Math.floor(windowSize / 2);
+      }
+  }
   
   if (matchedAny) pw.wrapper.classList.add("active-source");
 }
@@ -309,7 +304,12 @@ function addMessage(role, content, sources = []) {
 
   const bubble = document.createElement("div");
   bubble.className = "message-bubble";
-  bubble.textContent = content;
+  
+  if (role === "assistant") {
+    bubble.innerHTML = marked.parse(content);
+  } else {
+    bubble.textContent = content;
+  }
 
   msgDiv.appendChild(label);
   msgDiv.appendChild(bubble);
@@ -487,6 +487,20 @@ async function sendMessage(question) {
             addOrUpdateStep(stepsContainer, "decompose_start", payload.message, "step-done");
             const ds = stepsContainer.querySelector("[data-event='decompose_start']");
             if (ds) ds.dataset.event = "decompose_done";
+
+            // Add sub-queries detail list
+            if (payload.sub_queries && payload.sub_queries.length > 0) {
+              const list = document.createElement("ul");
+              list.className = "sub-queries-list";
+              payload.sub_queries.forEach((sq) => {
+                const li = document.createElement("li");
+                li.className = "sub-query-item";
+                li.innerHTML = `<span class="sub-query-bullet">└</span> <span>${sq}</span>`;
+                list.appendChild(li);
+              });
+              stepsContainer.appendChild(list);
+              scrollChat();
+            }
           } else if (ev === "retrieve_start") {
             addOrUpdateStep(stepsContainer, ev, payload.message);
           } else if (ev === "retrieve_subquery") {

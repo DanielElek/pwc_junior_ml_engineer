@@ -1,16 +1,16 @@
 # Corrective RAG (CRAG) Assistant
 
 ## Overview
-This repository contains a production-ready **Corrective Retrieval-Augmented Generation (CRAG)** application built in Python using **LangGraph**, **LangChain**, and **ChromaDB**. Designed to autonomously analyze domain-specific datasets (such as regulatory ESG texts like the CSRD or financial reports), the system utilizes an "active grader" workflow that evaluates retrieved context *before* answering. This guarantees much higher faithfulness to the source material and minimizes hallucinations compared to naive RAG pipelines.
+This repository contains a Corrective Retrieval-Augmented Generation (CRAG) prototype built in Python using **LangGraph**, **LangChain**, and **ChromaDB**. It is designed to autonomously analyze domain-specific datasets (such as ESG texts or financial reports). The system utilizes an active grader workflow that evaluates retrieved context before generation. This improves faithfulness to the source material and minimizes hallucinations compared to naive RAG pipelines.
 
-The application features a modular architecture supporting both a CLI and a web-based interface. It enables real-time progress streaming using Server-Sent Events (SSE) and allows users to seamlessly hot-swap between privacy-first local LLM deployments (via Llama.cpp) and high-performance cloud APIs (via OpenRouter).
+The application features a modular architecture supporting both a CLI and a web-based interface. It utilizes Server-Sent Events (SSE) for progress streaming and supports switching between local LLM execution (Llama.cpp) and external APIs via OpenRouter.
 
 ## Key Features
-- **Agentic LangGraph Workflow**: Implements a robust state machine with conditional routing (Retrieve → Grade Context → Route to Generation or Fallback).
-- **Autonomous Context Grading**: Employs an LLM-as-a-judge to evaluate the relevance of individual vector chunks against the user query, actively discarding unhelpful data.
-- **Model & Data Flexibility**: Toggle between a lightweight local model deployment and advanced API models instantly via `.env` or the web interface. Serve different datasets dynamically using the `DATA_MODE` feature.
-- **Multi-Domain Ingestion**: Automated pipeline that parses unstructured PDF documents, chunks them keeping semantic borders intact, and stores embeddings in a local ChromaDB instance.
-- **Real-Time SSE Web UI**: A Flask backend streams the agent's thought process (node execution, chunk grading results, PDF page citations) directly to the frontend, establishing a highly transparent user experience.
+- **LangGraph Workflow**: Implements a state machine with conditional routing (Retrieve → Grade Context → Route to Generation or Fallback).
+- **Context Grading**: Uses an LLM evaluator to grade the relevance of individual vector chunks against the user query, filtering out unhelpful data.
+- **Model Flexibility**: Toggle between a local model and API models via `.env` or the web interface. Serve different datasets dynamically using the `DATA_MODE` parameter.
+- **Data Ingestion**: A pipeline that parses PDF documents, chunks them while preserving semantic boundaries, and stores embeddings in a local ChromaDB instance.
+- **SSE Web UI**: A Flask backend streams the node execution, grading results, and PDF citations to the frontend via Server-Sent Events.
 
 ## Architecture & Logic Flow
 The core Agentic workflow is governed by an internal state manager:

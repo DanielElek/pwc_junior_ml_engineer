@@ -37,6 +37,6 @@ The system is designed for flexibility, using a `.env` file to control behavior 
 - **`MODEL_MODE`**: Switches the `ChatOpenAI` adapter between a **local Llama.cpp** server (Low latency, data privacy) and a **Minimax** endpoint via OpenRouter (High performance, cloud-based).
 - **`DATA_MODE`**: Controls which document subset is loaded into the vector database (e.g., CSRD vs. IFRS), allowing the application to serve multiple domains from a single codebase.
 
-## 4. Design Aesthetics & Visuals
+## 4. Execution Monitoring
 
-The implementation uses a terminal-based CLI that streams node progress, providing the user with real-time feedback on the agent's "thinking" process (e.g., showing when a query is being rewritten or when documents are being graded).
+The implementation includes a terminal-based CLI and a web frontend that streams node progress, providing real-time logging of the graph execution stages (e.g., query rewriting, document grading).

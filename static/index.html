@@ -4,15 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Corrective RAG Assistant — Ask questions about CSRD/ESG documents with source citations">
-  <title>CRAG Assistant</title>
+  <title>PwC Agentic RAG Assistant</title>
 
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <!-- PDF.js from CDN -->
+  <!-- Libraries -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.0/marked.min.js"></script>
 
   <link rel="stylesheet" href="/static/style.css">
 </head>
@@ -24,10 +25,14 @@
     <div class="chat-panel" id="chatPanel">
 
       <div class="chat-header">
-        <div class="chat-header-icon">⚡</div>
+        <div class="chat-header-icon" style="background: var(--pwc-orange); border-radius: 4px; padding: 4px;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="white">
+            <path d="M12 2L4.5 20.29L5.21 21L12 18L18.79 21L19.5 20.29L12 2Z"></path>
+          </svg>
+        </div>
         <div class="chat-header-text">
-          <h1>CRAG Assistant</h1>
-          <p>Corrective RAG · CSRD Documents</p>
+          <h1>PwC Agentic RAG Assistant</h1>
+          <p>Autonomous CSRD Regulatory Analysis</p>
         </div>
         <div class="model-toggle-wrap" title="Switch inference backend">
           <span class="model-toggle-label" id="modelToggleLabel">LOCAL</span>
@@ -36,22 +41,26 @@
             id="modelToggle"
             role="switch"
             aria-checked="false"
-            aria-label="Switch between Local and API model"
+            aria-label="Switch between Local and Mock Test"
           ></button>
-          <span class="model-toggle-label" id="modelToggleLabelApi">API</span>
+          <span class="model-toggle-label" id="modelToggleLabelApi">Mock Test</span>
         </div>
       </div>
 
       <div class="messages-container" id="messagesContainer">
         <!-- Welcome screen — hidden after first message -->
         <div class="welcome-screen" id="welcomeScreen">
-          <div class="welcome-icon">📄</div>
-          <h2>Ask about CSRD</h2>
-          <p>I'll find the relevant sections in the document and show you exactly where the answer comes from.</p>
+          <div class="welcome-icon" style="background: linear-gradient(135deg, var(--pwc-orange), var(--pwc-orange-bright)); color: white; border-radius: 8px;">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M14 2H6C4.89 2 4 2.9 4 4V20C4 21.1 4.89 22 6 22H18C19.1 22 20 21.1 20 20V8L14 2M18 20H6V4H13V9H18V20Z"></path>
+            </svg>
+          </div>
+          <h2>Regulatory Context Research</h2>
+          <p>Directly interrogate the CSRS framework and ESG disclosures with automated relevance grading and full source transparency.</p>
           <div class="welcome-suggestions">
-            <button class="suggestion-chip" data-q="What is the scope of CSRD?">Scope of CSRD</button>
-            <button class="suggestion-chip" data-q="What are the key disclosure requirements?">Disclosure requirements</button>
-            <button class="suggestion-chip" data-q="Who needs to comply with CSRD?">Who must comply?</button>
+            <button class="suggestion-chip" data-q="Can you explain the exact difference between impact materiality and financial materiality within the context of a double materiality assessment according to the ESRS framework?">Impact vs Financial Materiality</button>
+            <button class="suggestion-chip" data-q="What factors determine the severity of a potential negative impact, and how does this change for human rights impacts?">Severity of Negative Impacts</button>
+            <button class="suggestion-chip" data-q="What specific numerical percentage or quantitative threshold should we use to determine if a financial risk is material?">Financial Risk Materiality</button>
           </div>
         </div>
       </div>

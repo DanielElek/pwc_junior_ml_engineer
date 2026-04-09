@@ -10,3 +10,7 @@ python-dotenv
 langgraph
 pydantic
 flask
+ragas
+datasets
+pandas
+rich

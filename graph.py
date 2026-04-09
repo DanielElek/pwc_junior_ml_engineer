@@ -1,8 +1,11 @@
+import logging
 from langgraph.graph import StateGraph, END
 from state import GraphState
 from nodes import decompose_query, retrieve, rerank_documents, grade_documents, generate_answer, handle_missing_context
 
-def decide_to_generate(state: GraphState):
+logger = logging.getLogger(__name__)
+
+def decide_to_generate(state: GraphState) -> str:
     """
     Determines whether to generate an answer or handle missing context.
     
@@ -12,14 +15,14 @@ def decide_to_generate(state: GraphState):
     Returns:
         Next node to execute
     """
-    print("---ASSESSING NEXT STEP---")
+    logger.info("---ASSESSING NEXT STEP---")
     filtered_documents = state["documents"]
     
     if not filtered_documents:
-        print("---DECISION: HANDLE MISSING CONTEXT---")
+        logger.info("---DECISION: HANDLE MISSING CONTEXT---")
         return "handle_missing_context"
     else:
-        print("---DECISION: GENERATE ANSWER---")
+        logger.info("---DECISION: GENERATE ANSWER---")
         return "generate_answer"
 
 def create_graph():
