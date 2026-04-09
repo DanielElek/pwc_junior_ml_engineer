@@ -117,7 +117,7 @@ html, body {
 
 /* active label when the corresponding side is selected */
 .model-toggle-wrap[data-mode="LOCAL"] #modelToggleLabel  { color: #ccc; }
-.model-toggle-wrap[data-mode="API"]   #modelToggleLabelApi { color: #ccc; }
+.model-toggle-wrap[data-mode="MOCK"]  #modelToggleLabelMock { color: #ccc; }
 
 .model-toggle {
   position: relative;
@@ -146,7 +146,7 @@ html, body {
   box-shadow: 0 1px 4px rgba(0,0,0,0.35);
 }
 
-/* API = checked = knob slides right */
+/* Mock Test = checked = knob slides right */
 .model-toggle[aria-checked="true"] {
   background: var(--accent);
 }

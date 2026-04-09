@@ -5,6 +5,7 @@ Accepts an optional `emit` callback for real-time progress streaming.
 from typing import List, Literal, Optional, Callable
 import json
 import logging
+import threading
 from sentence_transformers import CrossEncoder
 from pydantic import BaseModel, Field
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -14,18 +15,21 @@ from ingest import get_vectorstore
 
 logger = logging.getLogger(__name__)
 
-# Global progress callback — set per-request by the server
-_emit: Optional[Callable] = None
+# Thread-local storage for the progress callback.
+# Using threading.local() instead of a plain global ensures that concurrent
+# Flask requests each have their own independent callback and cannot
+# cross-contaminate each other's SSE streams.
+_thread_local = threading.local()
 
 def set_emit(fn: Optional[Callable]):
-    """Register a progress callback for the current request."""
-    global _emit
-    _emit = fn
+    """Register a progress callback for the current request (thread-safe)."""
+    _thread_local.emit_fn = fn
 
 def emit(event: str, data: dict):
-    """Fire a progress event if a callback is registered."""
-    if _emit:
-        _emit(event, data)
+    """Fire a progress event if a callback is registered on this thread."""
+    fn = getattr(_thread_local, 'emit_fn', None)
+    if fn:
+        fn(event, data)
 
 
 # ──────────────────────────────────────────────
@@ -72,7 +76,7 @@ def decompose_query(state: GraphState) -> dict:
             sub_queries = [question]
     except Exception as e:
         logger.error(f"---ERROR DECOMPOSING QUERY: {str(e)}---")
-        emit("error", {"message": f"API Error during query decomposition: {str(e)}"})
+        emit("error", {"message": f"AI model error during query decomposition: {str(e)}"})
         sub_queries = [question] # Fallback to original question
 
     logger.info(f"---SUB-QUERIES GENERATED: {sub_queries}---")
@@ -174,7 +178,7 @@ def rerank_documents(state: GraphState) -> dict:
     # Sort documents by score in descending order
     documents.sort(key=lambda x: x.metadata["relevance_score"], reverse=True)
 
-    # Keep ONLY the top 3 documents
+    # Keep ONLY the top 5 documents
     reranked_documents = documents[:5]
 
     logger.info(f"---DOCUMENTS AFTER RE-RANKING: {len(reranked_documents)}---")
@@ -224,7 +228,7 @@ def grade_documents(state: GraphState) -> dict:
         user_prompt = f"User question: {question} \n\n Retrieved document: {d.page_content}"
         
         try:
-            # Using direct invocation for maximum compatibility with all API models
+            # Using direct invocation for maximum compatibility with different models
             res = llm.invoke([
                 SystemMessage(content=system_prompt),
                 HumanMessage(content=user_prompt),
@@ -238,7 +242,7 @@ def grade_documents(state: GraphState) -> dict:
             
         except Exception as e:
             logger.error(f"---ERROR GRADING DOCUMENT {i+1}: {str(e)}---")
-            emit("error", {"message": f"API Error during checking: {str(e)}"})
+            emit("error", {"message": f"AI model error during checking: {str(e)}"})
             relevant = False # Fallback to not relevant on error
 
         if relevant:
@@ -343,12 +347,61 @@ def generate_answer(state: GraphState) -> dict:
         return {"generation": answer, "documents": focused_documents, "question": question}
     except Exception as e:
         logger.error(f"---ERROR GENERATING ANSWER: {str(e)}---")
-        emit("error", {"message": f"API Error during generation: {str(e)}"})
+        emit("error", {"message": f"AI model error during generation: {str(e)}"})
         return {"generation": f"Sorry, I encountered an error while generating the answer: {str(e)}", "documents": documents, "question": question}
 
 
+def rewrite_query(state: GraphState) -> dict:
+    """
+    Rewrites the original question to improve retrieval on a second attempt.
+    This node is the core of the 'Corrective' in CRAG: instead of giving up
+    when no relevant documents are found, the system rephrases the query once
+    and retries the full retrieval → rerank → grade pipeline.
+    """
+    logger.info("---REWRITING QUERY FOR RETRY---")
+    question = state["question"]
+
+    emit("rewrite_start", {
+        "message": "No relevant parts found — rewriting query for a second attempt…",
+        "original_query": question,
+    })
+
+    llm = get_llm()
+    system_prompt = (
+        "You are a query rewriting expert. A search query failed to retrieve relevant documents. "
+        "Rephrase the query to be more specific and better suited to match text in a dense regulatory document. "
+        "Return ONLY the rewritten question, with no explanation or extra text."
+    )
+    user_prompt = f"Rewrite this query to improve document retrieval:\n{question}"
+
+    try:
+        res = llm.invoke([
+            SystemMessage(content=system_prompt),
+            HumanMessage(content=user_prompt),
+        ])
+        rewritten = res.content.strip()
+        if not rewritten:
+            rewritten = question
+    except Exception as e:
+        logger.error(f"---ERROR REWRITING QUERY: {str(e)}---")
+        rewritten = question
+
+    logger.info(f"---REWRITTEN QUERY: {rewritten}---")
+    emit("rewrite_done", {
+        "message": f"Query rewritten. Retrying search…",
+        "rewritten_query": rewritten,
+    })
+
+    return {
+        "question": rewritten,
+        "sub_queries": [rewritten],  # Single, focused query on retry
+        "documents": [],
+        "retry_count": state.get("retry_count", 0) + 1,
+    }
+
+
 def handle_missing_context(state: GraphState) -> dict:
-    """Handles cases where no relevant documents are found."""
+    """Handles cases where no relevant documents are found after all retries."""
     logger.info("---HANDLING MISSING CONTEXT---")
     emit("no_context", {"message": "No relevant parts found in the document."})
     return {"generation": "I cannot answer this question with high confidence, try rephrasing the question!"}

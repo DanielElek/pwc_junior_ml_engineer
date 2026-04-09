@@ -35,8 +35,8 @@ const PDF_SCALE  = 1.5;
    ══════════════════════════════════════════════════════════ */
 
 function applyModelMode(mode) {
-  const isApi = mode === "MOCK";
-  modelToggle.setAttribute("aria-checked", isApi ? "true" : "false");
+  const isMock = mode === "MOCK";
+  modelToggle.setAttribute("aria-checked", isMock ? "true" : "false");
   modelToggleWrap.setAttribute("data-mode", mode);
 }
 
@@ -52,8 +52,8 @@ async function fetchModelMode() {
 }
 
 modelToggle.addEventListener("click", async () => {
-  const currentlyApi = modelToggle.getAttribute("aria-checked") === "true";
-  const nextMode     = currentlyApi ? "LOCAL" : "MOCK";
+  const currentlyMock = modelToggle.getAttribute("aria-checked") === "true";
+  const nextMode      = currentlyMock ? "LOCAL" : "MOCK";
   applyModelMode(nextMode); // optimistic update
   try {
     const res = await fetch("/api/model-mode", {
@@ -65,7 +65,7 @@ modelToggle.addEventListener("click", async () => {
     const { mode } = await res.json();
     applyModelMode(mode); // confirm with server value
   } catch (err) {
-    applyModelMode(currentlyApi ? "MOCK" : "LOCAL"); // revert on error
+    applyModelMode(currentlyMock ? "MOCK" : "LOCAL"); // revert on error
     console.error("Could not switch model mode:", err);
   }
 });

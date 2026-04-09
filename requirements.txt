@@ -1,16 +1,36 @@
-langchain>=0.2.0
-langchain-community>=0.2.0
-langchain-huggingface
-langchain-openai
-langchain-text-splitters
-sentence-transformers
-chromadb
-pypdf
-python-dotenv
-langgraph
-pydantic
-flask
-ragas
-datasets
-pandas
-rich
+# Pinned versions for full reproducibility.
+# Required Python Version: >=3.10 (Tested with 3.12.11)
+# Generated from the 'llm' conda environment on 2026-04-09.
+# To recreate: conda create -n pwctest python=3.12.11 && conda activate pwctest && pip install -r requirements.txt
+
+# Core LangChain / LangGraph stack
+langchain==1.2.15
+langchain-community==0.4.1
+langchain-huggingface==1.2.1
+langchain-openai==1.1.12
+langchain-text-splitters==1.1.1
+langchain-chroma==1.1.0
+langgraph==1.1.6
+
+# Vector store
+chromadb==1.5.6
+
+# Embeddings & reranking
+sentence-transformers==5.3.0
+
+# Document loading
+pypdf==6.9.2
+
+# Data validation
+pydantic==2.12.5
+
+# Web server
+flask==3.1.3
+
+# Evaluation
+ragas==0.4.3
+datasets==4.3.0
+pandas==3.0.0
+
+# CLI output
+rich==14.3.3

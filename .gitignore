@@ -6,3 +6,5 @@ chroma_db/
 venv/
 env/
 .ipynb_checkpoints/
+
+.env

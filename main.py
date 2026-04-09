@@ -149,13 +149,14 @@ def main():
     
     mode = sys.argv[1] if len(sys.argv) > 1 else "Interactive"
     
+    import config
     model_choice = interactive_menu("Select Mode (Use arrow keys):", ["Local", "Mock Test"])
     
     if model_choice == "Mock Test":
-        os.environ["MODEL_MODE"] = "MOCK"
+        config.MODEL_MODE = "MOCK"
         model_mode = "MOCK"
     else:
-        os.environ["MODEL_MODE"] = "LOCAL"
+        config.MODEL_MODE = "LOCAL"
         model_mode = "LOCAL"
 
     console.print(f"\n[{PWC_ORANGE}]•[/{PWC_ORANGE}] [bold]System Mode:[/bold] {mode}")

@@ -1,37 +1,28 @@
 import os
 import glob
-from dotenv import load_dotenv
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.vectorstores import Chroma
 from config import embeddings, CHUNK_SIZE, CHUNK_OVERLAP, CHUNK_SEPARATORS
 
-# Load environment variables
-load_dotenv()
-
-# Vector Store Path
-CHROMA_DB_PATH = "./chroma_db"
+# Vector Store Path (absolute path to avoid issues with relative paths in different environments)
+ABS_PATH = os.path.dirname(os.path.abspath(__file__))
+CHROMA_DB_PATH = os.path.join(ABS_PATH, "chroma_db")
 
 def ingest_documents():
     """
-    Loads PDFs from data/ based on DATA_MODE and persists them to ChromaDB.
+    Loads the CSRD PDF from data/ and persists the chunked embeddings to ChromaDB.
     """
-    data_mode = os.getenv("DATA_MODE", "CSRD")
     data_dir = os.path.join(os.getcwd(), "data")
     
-    # Locate PDFs for the current mode (e.g. data/CSRD.pdf or data/CSRD/*.pdf)
-    # The user mentioned data/CSRD.pdf specifically.
-    pdf_pattern = os.path.join(data_dir, f"{data_mode}.pdf")
-    pdfs = glob.glob(pdf_pattern)
+    # Directly use the CSRD.pdf path
+    pdf_path = os.path.join(data_dir, "CSRD.pdf")
     
-    # If not found as a direct file, try searching in a subfolder
-    if not pdfs:
-        pdf_pattern = os.path.join(data_dir, data_mode, "*.pdf")
-        pdfs = glob.glob(pdf_pattern)
-        
-    if not pdfs:
-        print(f"Error: No PDFs found for DATA_MODE={data_mode} in {data_dir}")
+    if not os.path.exists(pdf_path):
+        print(f"Error: PDF not found: {pdf_path}")
         return
+    
+    pdfs = [pdf_path]
 
     all_docs = []
     for pdf_path in pdfs:
@@ -61,10 +52,17 @@ def ingest_documents():
 def get_vectorstore():
     """
     Returns the persisted Chroma vector store.
+
+    Raises:
+        FileNotFoundError: If the vector store has not been built yet.
+                           Run `python ingest.py` to create it.
     """
     if not os.path.exists(CHROMA_DB_PATH):
-        return ingest_documents()
-    
+        raise FileNotFoundError(
+            f"Vector store not found at '{CHROMA_DB_PATH}'.\n"
+            "Please run 'python ingest.py' first to build the ChromaDB index."
+        )
+
     return Chroma(
         persist_directory=CHROMA_DB_PATH,
         embedding_function=embeddings

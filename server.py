@@ -7,23 +7,22 @@ import queue
 import threading
 import time
 from flask import Flask, request, jsonify, send_from_directory, send_file, Response, stream_with_context
-from dotenv import load_dotenv
-
-load_dotenv()
 
 app = Flask(__name__, static_folder="static")
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
-DATA_MODE = os.getenv("DATA_MODE", "CSRD")
+DATA_MODE = "CSRD"
 PDF_PATH = os.path.join(DATA_DIR, f"{DATA_MODE}.pdf")
 
 ALLOWED_MODES = {"LOCAL", "MOCK"}
 
 
+import config
+
 @app.route("/api/model-mode", methods=["GET"])
 def get_model_mode():
-    """Return the current MODEL_MODE (LOCAL or API)."""
-    return jsonify({"mode": os.getenv("MODEL_MODE", "LOCAL")})
+    """Return the current MODEL_MODE (LOCAL or MOCK)."""
+    return jsonify({"mode": config.MODEL_MODE})
 
 
 @app.route("/api/model-mode", methods=["POST"])
@@ -33,7 +32,7 @@ def set_model_mode():
     mode = (data or {}).get("mode", "").upper()
     if mode not in ALLOWED_MODES:
         return jsonify({"error": f"Invalid mode '{mode}'. Choose LOCAL or MOCK."}), 400
-    os.environ["MODEL_MODE"] = mode
+    config.MODEL_MODE = mode
     print(f"🔄 MODEL_MODE switched to {mode}")
     return jsonify({"mode": mode})
 
@@ -77,7 +76,7 @@ def chat():
         from config import check_local_model_available, LOCAL_MODEL_BASE_URL
         from urllib.parse import urlparse
         
-        if os.getenv("MODEL_MODE", "LOCAL") == "LOCAL" and not check_local_model_available():
+        if config.MODEL_MODE == "LOCAL" and not check_local_model_available():
             parsed = urlparse(LOCAL_MODEL_BASE_URL)
             port = parsed.port or 8080
             error_msg = f"Cannot reach local model on port {port}. Please ensure it is running."
@@ -93,7 +92,7 @@ def chat():
         def emit(event: str, data: dict):
             event_q.put(sse_event("progress", {"event": event, **data}))
             
-        if os.getenv("MODEL_MODE") == "MOCK":
+        if config.MODEL_MODE == "MOCK":
             try:
                 qq = question.lower()
                 if "impact materiality and financial materiality" in qq:
@@ -395,11 +394,6 @@ def chat():
 
 
 if __name__ == "__main__":
-    if os.getenv("MODEL_MODE") == "MOCK" and not os.getenv("OPENROUTER_KEY"):
-        pass # mock mode doesn't need key
-    elif os.getenv("MODEL_MODE") == "API" and not os.getenv("OPENROUTER_KEY"):
-        print("⚠️ Warning: OPENROUTER_KEY not found in .env. API model operations may fail.")
-
     # Pre-load vectorstore + embedding model before the first request
     print("⚙️  Pre-loading vectorstore…")
     from ingest import get_vectorstore
